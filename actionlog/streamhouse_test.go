@@ -6,7 +6,7 @@ import (
 )
 
 // The examples of docs/playground-url-api.md §2 (website PR #977) for the
-// Streamhouse kinds (v3.0, next), verbatim. Each is also what the playground's
+// Streamhouse kinds (v3.0), verbatim. Each is also what the playground's
 // own encodeActions writes back after decodeActions (dumped from website main
 // 27b30dca), so each must decode here and re-encode byte for byte.
 var streamhouseDocExamples = []string{

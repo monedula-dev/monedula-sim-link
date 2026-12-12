@@ -36,9 +36,9 @@ type ClusterShape struct {
 	// srFollowerOnlyDcs in freePlayTopologies.ts.
 	SchemaRegistry *SchemaRegistryShape `json:"schemaRegistry,omitempty" jsonschema:"optional Schema Registry for the session: a <topic>-value subject per topic, seeded at v1 with backward compatibility. Present ({}) = the registry with no SR instances; instancesPerDc (v2.2 preview) adds SR instances the SR actions (kill_sr, restart_sr, set_sr_eligibility, sr_failover) act on. The streamhouse preset always has the registry: omitted there means the preset's (no instances)"`
 	// ConnectSink is the Streamhouse preset's Iceberg sink (size tail index
-	// 18; v3.0, release stage next). Mirrors FreePlaySize.streamhouse /
+	// 18; v3.0). Mirrors FreePlaySize.streamhouse /
 	// StreamhouseSinkSize in freePlayTopologies.ts.
-	ConnectSink *ConnectSinkShape `json:"connectSink,omitempty" jsonschema:"streamhouse only (v3.0, next): the Kafka Connect Iceberg sink orders-sink. Omitted fields keep the preset's value: 2 workers, tasksMax 2, commit interval 2000 ms, commit timeout 6000 ms, schema evolution on"`
+	ConnectSink *ConnectSinkShape `json:"connectSink,omitempty" jsonschema:"streamhouse only (v3.0): the Kafka Connect Iceberg sink orders-sink. Omitted fields keep the preset's value: 2 workers, tasksMax 2, commit interval 2000 ms, commit timeout 6000 ms, schema evolution on"`
 	// Nisshi is the Nisshi preset's storage engine and maintenance interval
 	// (size tail index 17: `s` and `m<ms>`; v2.3, not released yet). Mirrors
 	// FreePlaySize.nisshiEngine / nisshiMaintenanceMs in freePlayTopologies.ts.
@@ -157,7 +157,7 @@ type topology struct {
 	// [type].primaryDiskless): ursa-3az. Its slugs then carry the flag `d` at
 	// tail index 17, since a slug without it decodes as a disk `orders`.
 	primaryDisklessDefault bool
-	// sink is true for the Streamhouse preset (v3.0, next; freePlayHasSink):
+	// sink is true for the Streamhouse preset (v3.0; freePlayHasSink):
 	// the Iceberg Connect sink on `orders`, a Schema Registry from the
 	// template, classic topics only, and the sink knobs in tail index 18.
 	sink bool
@@ -269,7 +269,7 @@ var topologies = map[string]topology{
 	// topic at RF 1. One to five brokers (MAX_NISSHI_FREE_PLAY_BROKERS), the
 	// shared 6-partition cap.
 	"nisshi-3b": {slug: "nisshi-3b", zones: []string{"single"}, defaultBrokers: []int{3}, defaultPartitions: 3, defaultRF: 1, brokerCap: 5, partitionCap: 6, impl: "nisshi"},
-	// v3.0 Streamhouse (release stage next): a classic single cluster with a
+	// v3.0 Streamhouse: a classic single cluster with a
 	// Schema Registry, Kafka Connect and Apache Iceberg's sink connector
 	// orders-sink writing `orders` to the Iceberg table `orders`. It has the
 	// shared multi-DC caps (9 brokers, 6 partitions): the playground's larger
@@ -511,7 +511,7 @@ func shapeToParams(cluster string, shape *ClusterShape) (clusterParam, sizeParam
 		return "", "", nil, fmt.Errorf("shape.disklessTiming: %w", err)
 	}
 
-	// --- Streamhouse sink (v3.0, next) -----------------------------------
+	// --- Streamhouse sink (v3.0) -----------------------------------
 	sinkEnc, sinkNotes, err := encodeConnectSink(topo, shape.ConnectSink, partitions)
 	if err != nil {
 		return "", "", nil, fmt.Errorf("shape.connectSink: %w", err)
@@ -777,7 +777,7 @@ func validateTopicConfig(topo topology, t TopicShape, isPrimary bool) error {
 		// D5: the Iceberg sink runs on classic topics only, so the playground
 		// drops the flag on Streamhouse (disklessAllowed).
 		if topo.sink {
-			return fmt.Errorf("disklessEnable: not available on %s, where the Iceberg sink runs on classic topics only (v3.0, next)", topo.slug)
+			return fmt.Errorf("disklessEnable: not available on %s, where the Iceberg sink runs on classic topics only (v3.0)", topo.slug)
 		}
 		if isPrimary && topo.impl == "inkless" {
 			return fmt.Errorf("disklessEnable: on %s the primary 'orders' stays a classic topic next to the diskless 'clicks'; make an extra topic diskless instead", topo.slug)
@@ -954,7 +954,7 @@ const (
 	sinkStepMs            = 500
 )
 
-// encodeConnectSink renders size tail index 18 (v3.0, next) the way
+// encodeConnectSink renders size tail index 18 (v3.0) the way
 // encodeStreamhouseSink does: "<workers>.<tasksMax>.<commitIntervalMs>.
 // <commitTimeoutMs>.<1|0>", or "" when the sink equals the preset's (the
 // playground then writes nothing). It validates against clampStreamhouseSink
@@ -970,7 +970,7 @@ const (
 func encodeConnectSink(topo topology, cs *ConnectSinkShape, partitions int) (string, []string, error) {
 	if !topo.sink {
 		if cs != nil {
-			return "", nil, fmt.Errorf("cluster %q has no Kafka Connect sink; connectSink applies to streamhouse only (v3.0, next)", topo.slug)
+			return "", nil, fmt.Errorf("cluster %q has no Kafka Connect sink; connectSink applies to streamhouse only (v3.0)", topo.slug)
 		}
 		return "", nil, nil
 	}

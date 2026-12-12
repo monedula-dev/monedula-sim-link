@@ -96,7 +96,7 @@ in `mapping/size_test.go` replays every one of them against `buildSize`.
   indexes are refused rather than clamped. The `SIZE-SR` lines in
   `mapping/testdata/ts-fixtures.txt` pin both the slugs and the instance names
   the simulator builds from them.
-- **Streamhouse sink (tail index 18; v3.0, `next`)**: written only by the MCP
+- **Streamhouse sink (tail index 18; v3.0)**: written only by the MCP
   declarative shape on `cluster: "streamhouse"` (`ClusterShape.ConnectSink`),
   the 19-segment tail. See *Streamhouse* below.
 - **RF** per topic is the widest replica list observed across its partitions,
@@ -663,13 +663,13 @@ write path, 12.1.2 on PostgreSQL: one transaction per write, 12.1.3 two
 brokers, one partition, 12.1.4 reading through another broker, 12.1.5 a broker
 dies, 12.1.6 PostgreSQL unavailable, 12.1.7 what it refuses.
 
-## Streamhouse: `IO`/`KCW`/`RCW`/`RCN` and the Connect sink (v3.0, `next`)
+## Streamhouse: `IO`/`KCW`/`RCW`/`RCN` and the Connect sink (v3.0)
 
 Simulator v3.0 adds the Streamhouse free-play cluster: a classic Kafka cluster
-with Kafka Connect and Apache Iceberg's sink connector beside it. It is at
-release stage `next`: the public playground does not ship the `streamhouse`
-feature yet, so it opens `cluster=streamhouse` as single-dc and skips the four
-codes below like an unknown kind. sim-link writes and reads them now, from the
+with Kafka Connect and Apache Iceberg's sink connector beside it. The public
+playground ships it from v3.0: it opens `cluster=streamhouse` and decodes the
+four codes below. A playground build before v3.0 opens it as single-dc and
+skips the codes like an unknown kind. sim-link writes and reads them from the
 grammar in playground-url-api.md (§2, §10, §11.3; website PR #977).
 
 `connect` never emits any of this. The MCP `build_playground_url` tool takes

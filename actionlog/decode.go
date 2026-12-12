@@ -100,9 +100,8 @@ func decodeAction(kind, payload string) (Action, error) {
 			return nil, fmt.Errorf("resume_broker: empty broker id")
 		}
 		return ResumeBroker{BrokerID: payload}, nil
-	// Streamhouse (v3.0, next). The playground skips these in a build without
-	// the streamhouse feature; here they always decode, so a link can be
-	// previewed before that build is public.
+	// Streamhouse (v3.0). The playground skips these in a build without the
+	// streamhouse feature (before v3.0); here they always decode.
 	case "IO":
 		return decodeIcebergOp(payload)
 	case "KCW":

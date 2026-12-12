@@ -257,7 +257,7 @@ func (m *mulberry32) genAction() Action {
 		func() Action { return StartObjectStorage{} },
 		func() Action { return PauseBroker{BrokerID: m.safeID()} },
 		func() Action { return ResumeBroker{BrokerID: m.safeID()} },
-		// Streamhouse (v3.0, next): ids are escaped like a produce value, so a
+		// Streamhouse (v3.0): ids are escaped like a produce value, so a
 		// hostile value must survive too.
 		func() Action { return KillConnectWorker{WorkerID: m.hostileValue() + "w"} },
 		func() Action { return RestartConnectWorker{WorkerID: m.safeID()} },
