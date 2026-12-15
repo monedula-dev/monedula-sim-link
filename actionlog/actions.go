@@ -768,7 +768,7 @@ func (StartEtcd) kind() string             { return "ET" }
 func (StartEtcd) payload() (string, error) { return "1", nil }
 
 // StopControlPlane makes WarpStream's hosted control plane unreachable (CP:0;
-// v2.3, release stage next). A no-op on any cluster other than warpstream-3az.
+// v2.3). A no-op on any cluster other than warpstream-3az.
 type StopControlPlane struct{}
 
 func (StopControlPlane) isAction()                {}

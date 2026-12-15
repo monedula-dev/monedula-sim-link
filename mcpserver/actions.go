@@ -51,11 +51,11 @@ type ActionInput struct {
 	NewSchema    bool   `json:"newSchema,omitempty" jsonschema:"restart_producer only (v2.2 preview): true deploys the next schema version of the producer's subject with the restart; false/omitted restarts it with an empty schema cache only"`
 	Eligible     *bool  `json:"eligible,omitempty" jsonschema:"set_sr_eligibility only (v2.2 preview): leader.eligibility of the instance, true = may lead, false = follower-only"`
 
-	// Streamhouse (v3.0, release stage next): cluster streamhouse only. The
-	// public playground does not ship the feature yet and skips these kinds.
-	WorkerID      string         `json:"workerId,omitempty" jsonschema:"kill_connect_worker, restart_connect_worker (v3.0, next; cluster streamhouse): the Kafka Connect worker, connect-1..connect-<workers> (2 by default, shape.connectSink.workers)"`
-	ConnectorName string         `json:"connectorName,omitempty" jsonschema:"restart_connector only (v3.0, next; cluster streamhouse): the sink connector to restart; the preset's Iceberg sink is orders-sink"`
-	IcebergOp     map[string]any `json:"icebergOp,omitempty" jsonschema:"iceberg_op only (v3.0, next; cluster streamhouse): one Iceberg table operation as the playground's op request object: op is create_table, append, delete, update, merge, equality_delete, rewrite_data_files, rewrite_position_delete_files, rewrite_manifests, create_tag, create_branch, replace_ref, drop_ref, fast_forward, rollback, set_current, cherrypick, expire_snapshots, remove_orphan_files, set_properties, upgrade_format, update_schema, update_spec, replace_sort_order, catalog_down or catalog_up, and the other keys are that operation's input, e.g. {op: set_properties, table: orders, updates: {write.target-file-size-bytes: '134217728'}, removals: []} or {op: rollback, table: orders, snapshotId: 1}. The preset's table is orders. The request is checked against the playground's own shape check (exact keys and JSON types per operation) and rejected if the playground would skip it"`
+	// Streamhouse (v3.0): cluster streamhouse only. A playground
+	// before v3.0 skips these kinds.
+	WorkerID      string         `json:"workerId,omitempty" jsonschema:"kill_connect_worker, restart_connect_worker (v3.0; cluster streamhouse): the Kafka Connect worker, connect-1..connect-<workers> (2 by default, shape.connectSink.workers)"`
+	ConnectorName string         `json:"connectorName,omitempty" jsonschema:"restart_connector only (v3.0; cluster streamhouse): the sink connector to restart; the preset's Iceberg sink is orders-sink"`
+	IcebergOp     map[string]any `json:"icebergOp,omitempty" jsonschema:"iceberg_op only (v3.0; cluster streamhouse): one Iceberg table operation as the playground's op request object: op is create_table, append, delete, update, merge, equality_delete, rewrite_data_files, rewrite_position_delete_files, rewrite_manifests, create_tag, create_branch, replace_ref, drop_ref, fast_forward, rollback, set_current, cherrypick, expire_snapshots, remove_orphan_files, set_properties, upgrade_format, update_schema, update_spec, replace_sort_order, catalog_down or catalog_up, and the other keys are that operation's input, e.g. {op: set_properties, table: orders, updates: {write.target-file-size-bytes: '134217728'}, removals: []} or {op: rollback, table: orders, snapshotId: 1}. The preset's table is orders. The request is checked against the playground's own shape check (exact keys and JSON types per operation) and rejected if the playground would skip it"`
 }
 
 // GroupSettings is the JSON echo of actionlog.GroupSettings (the same fields,
@@ -263,7 +263,7 @@ func toEntry(i int, a ActionInput) (actionlog.Entry, error) {
 		action = actionlog.StopEtcd{}
 	case "start_etcd":
 		action = actionlog.StartEtcd{}
-	// v2.3 (release stage next): WarpStream's hosted control plane
+	// v2.3: WarpStream's hosted control plane
 	// (warpstream-3az), a no-op elsewhere. While it is down the playground
 	// refuses an Agent restart or a new Agent (warpstreamActionChecks).
 	case "stop_control_plane":
@@ -295,9 +295,9 @@ func toEntry(i int, a ActionInput) (actionlog.Entry, error) {
 			return actionlog.Entry{}, err
 		}
 		action = actionlog.ResumeBroker{BrokerID: a.BrokerID}
-	// v3.0 Streamhouse (release stage next): Iceberg table operations and the
-	// Kafka Connect workers and sink connector of cluster streamhouse. The
-	// public playground skips them until it ships the streamhouse feature.
+	// v3.0 Streamhouse: Iceberg table operations and the
+	// Kafka Connect workers and sink connector of cluster streamhouse. A
+	// playground before v3.0 skips them.
 	case "iceberg_op":
 		if a.IcebergOp == nil {
 			return fail("missing required field \"icebergOp\" (the op request object, e.g. {\"op\":\"catalog_down\"})")

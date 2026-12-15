@@ -11,7 +11,7 @@ import (
 func boolp(b bool) *bool { return &b }
 
 // TestShapeStreamhouseMatchesTypeScriptFixtures replays the SIZE-SINK lines of
-// mapping/testdata/ts-fixtures.txt (v3.0 Streamhouse, next), dumped from the
+// mapping/testdata/ts-fixtures.txt (v3.0 Streamhouse), dumped from the
 // real TypeScript codec: the shape the playground decodes from a slug must
 // come back out of shapeToParams as the slug the playground itself writes, or
 // no size at all where it omits one. Lines without a Schema Registry are not

@@ -400,10 +400,9 @@ func TestOpenScenario(t *testing.T) {
 
 	// The KafScale 2.0 scenarios of simulator v2.2: the write path 08.1.1 and
 	// 08.2.1-08.2.7 (the playground opens a retired 08.1.2-08.1.5 link as its
-	// 2.0 counterpart), and at release stage next the WarpStream scenarios
-	// 10.1.1-10.1.7, the Redpanda Cloud Topics scenarios 11.1.1-11.1.5 and the
-	// Ursa for Kafka scenarios 13.1.1-13.1.5, and at v2.3 (not released yet)
-	// the Nisshi scenarios 12.1.1-12.1.7.
+	// 2.0 counterpart), and the v2.3 scenarios: WarpStream 10.1.1-10.1.7,
+	// Redpanda Cloud Topics 11.1.1-11.1.5, Ursa for Kafka 13.1.1-13.1.5 and
+	// Nisshi 12.1.1-12.1.7.
 	for _, id := range []string{
 		"08.1.1", "08.2.1", "08.2.2", "08.2.3", "08.2.4", "08.2.5", "08.2.6", "08.2.7",
 		"10.1.1", "10.1.2", "10.1.3", "10.1.4", "10.1.5", "10.1.6", "10.1.7",
@@ -617,7 +616,7 @@ func TestValidateActionsSchemaRegistry(t *testing.T) {
 
 // TestBuildURLDisklessControlPlanes builds the v2.2 control-plane sessions end
 // to end: PostgreSQL stopped and started on inkless-3az, etcd on kafscale-3b,
-// and (v2.3, next) WarpStream's control plane on warpstream-3az, with the
+// and (v2.3) WarpStream's control plane on warpstream-3az, with the
 // playground's own DB/ET/CP codes in the URL and the kinds echoed back.
 func TestBuildURLDisklessControlPlanes(t *testing.T) {
 	s := newSession(t)

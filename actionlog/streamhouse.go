@@ -11,14 +11,14 @@ import (
 	"strings"
 )
 
-// --- Streamhouse (v3.0, next) ----------------------------------------------
+// --- Streamhouse (v3.0) ---------------------------------------------------
 //
 // Simulator v3.0 adds the Streamhouse free-play cluster (cluster=streamhouse):
 // a classic Kafka cluster with Kafka Connect and Apache Iceberg's sink
-// connector writing the `orders` topic into an Iceberg table. Its action-log
-// codes are at release stage `next`: the playground decodes them only in a
-// build that ships the `streamhouse` feature and skips them (like an unknown
-// kind) everywhere else, including today's public playground.
+// connector writing the `orders` topic into an Iceberg table. The playground
+// decodes its action-log codes from v3.0, the build that ships the
+// `streamhouse` feature, and skips them (like an unknown kind) in a build
+// before it.
 //
 //	IO:<op request as JSON>   one Iceberg table operation
 //	KCW:<workerId>            kill a Kafka Connect worker (connect-1, ...)
