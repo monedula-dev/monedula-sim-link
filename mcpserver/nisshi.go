@@ -8,7 +8,7 @@ import (
 	"github.com/monedula-dev/monedula-sim-link/mapping"
 )
 
-// Nisshi (nisshi-3b, v2.3, not released yet; formerly Tansu). Every Nisshi
+// Nisshi (nisshi-3b, v2.3; formerly Tansu). Every Nisshi
 // broker answers as node 111 and keeps no data of its own: the storage engine,
 // PostgreSQL by default or S3, holds every record, offset and group. The
 // playground builds every topic at replication factor 1, and its engine
@@ -75,7 +75,7 @@ func nisshiNormalizeTopic(t *TopicShape) []string {
 func encodeNisshi(topo topology, shape *ClusterShape, primary *TopicShape, extras []TopicShape) (string, []string, error) {
 	if topo.impl != "nisshi" {
 		if shape.Nisshi != nil {
-			return "", nil, fmt.Errorf("shape.nisshi: cluster %q is not Nisshi; shape.nisshi applies to nisshi-3b only (v2.3, not released yet)", topo.slug)
+			return "", nil, fmt.Errorf("shape.nisshi: cluster %q is not Nisshi; shape.nisshi applies to nisshi-3b only (v2.3)", topo.slug)
 		}
 		return "", nil, nil
 	}

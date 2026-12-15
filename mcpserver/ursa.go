@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Ursa for Kafka (ursa-3az, v2.3, release stage next). The playground's engine
+// Ursa for Kafka (ursa-3az, v2.3). The playground's engine
 // refuses some actions on an Ursa cluster: it logs admin_rejected with
 // InvalidConfigurationException and changes nothing. build_playground_url
 // refuses the ones it can tell from the request alone, with the engine's own

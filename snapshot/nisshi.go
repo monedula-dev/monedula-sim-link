@@ -25,7 +25,7 @@ const NisshiNodeID = 111
 // Nisshi. errors.Is matches it.
 var ErrNisshi = errors.New("the cluster answers like Nisshi (formerly Tansu): Metadata lists one broker, node 111, and ApiVersions offers no CreatePartitions. " +
 	"Every Nisshi broker reports itself as node 111, the leader and only replica of every partition, so a snapshot cannot count the brokers or tell which one answered, and monedula-sim-link does not map a live Nisshi cluster. " +
-	"Build its link with the MCP tool build_playground_url instead: cluster nisshi-3b (simulator v2.3, not released yet), shape.brokers set to the broker count, and shape.nisshi.engine s3 for the S3 storage engine (PostgreSQL is the default)")
+	"Build its link with the MCP tool build_playground_url instead: cluster nisshi-3b (simulator v2.3), shape.brokers set to the broker count, and shape.nisshi.engine s3 for the S3 storage engine (PostgreSQL is the default)")
 
 // nisshiCandidate reports whether a Metadata response's broker list is
 // Nisshi's: exactly one broker, node 111. A Kafka cluster of one broker with

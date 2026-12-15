@@ -77,7 +77,7 @@ type disklessTail struct {
 	commitMs *int
 	uploadMs *int
 	// nisshiS3 is Nisshi's S3 storage engine (FreePlaySize.nisshiEngine 's3',
-	// an `s` after the flags); unset is PostgreSQL. v2.3, release stage next.
+	// an `s` after the flags); unset is PostgreSQL. v2.3.
 	nisshiS3 bool
 	// maintenanceMs is Nisshi's PostgreSQL maintenance sweep interval
 	// (FreePlaySize.nisshiMaintenanceMs, `m<ms>` after the timing); nil is the
@@ -137,7 +137,7 @@ func EncodeDisklessTail(primary bool, commitMs, uploadMs *int) string {
 }
 
 // EncodeNisshiTail is EncodeDisklessTail for the Nisshi preset (nisshi-3b,
-// v2.3, release stage next): `s` for the S3 engine, the upload latency
+// v2.3): `s` for the S3 engine, the upload latency
 // (Nisshi has no commit interval, so the timing is `.<uploadMs>`), and
 // `m<maintenanceMs>` for the PostgreSQL maintenance interval, in the order
 // encodeDiskless writes them. "" when none is set (PostgreSQL with the

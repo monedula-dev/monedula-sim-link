@@ -2,7 +2,7 @@ package mcpserver
 
 import "fmt"
 
-// Redpanda Cloud Topics (redpanda-3az, v2.3, release stage next). The
+// Redpanda Cloud Topics (redpanda-3az, v2.3). The
 // playground's engine refuses to remove a broker that holds replicas of a
 // Redpanda partition: it logs admin_rejected and changes nothing.
 // build_playground_url refuses that up front with the engine's copy when the

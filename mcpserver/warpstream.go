@@ -5,7 +5,7 @@ import (
 	"sort"
 )
 
-// WarpStream (warpstream-3az, v2.3, release stage next). The playground's
+// WarpStream (warpstream-3az, v2.3). The playground's
 // engine refuses some actions on a WarpStream cluster: it logs admin_rejected
 // and changes nothing. build_playground_url refuses them up front with the
 // engine's own copy, so a link never carries an action that only shows a

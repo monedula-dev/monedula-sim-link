@@ -40,9 +40,9 @@ type ClusterShape struct {
 	// StreamhouseSinkSize in freePlayTopologies.ts.
 	ConnectSink *ConnectSinkShape `json:"connectSink,omitempty" jsonschema:"streamhouse only (v3.0): the Kafka Connect Iceberg sink orders-sink. Omitted fields keep the preset's value: 2 workers, tasksMax 2, commit interval 2000 ms, commit timeout 6000 ms, schema evolution on"`
 	// Nisshi is the Nisshi preset's storage engine and maintenance interval
-	// (size tail index 17: `s` and `m<ms>`; v2.3, not released yet). Mirrors
+	// (size tail index 17: `s` and `m<ms>`; v2.3). Mirrors
 	// FreePlaySize.nisshiEngine / nisshiMaintenanceMs in freePlayTopologies.ts.
-	Nisshi *NisshiShape `json:"nisshi,omitempty" jsonschema:"nisshi-3b only (v2.3, not released yet): the storage engine and, on PostgreSQL, the maintenance interval. Omitted = PostgreSQL with the preset's 10 s maintenance sweep"`
+	Nisshi *NisshiShape `json:"nisshi,omitempty" jsonschema:"nisshi-3b only (v2.3): the storage engine and, on PostgreSQL, the maintenance interval. Omitted = PostgreSQL with the preset's 10 s maintenance sweep"`
 }
 
 // NisshiShape is the Nisshi preset's storage engine. Both fields are optional
@@ -242,26 +242,26 @@ var topologies = map[string]topology{
 	// automq-3az: three brokers on AutoMQ cycling racks az-a/b/c, every topic
 	// S3-backed at RF 1 behind a per-broker WAL; six partitions by default.
 	"automq-3az": {slug: "automq-3az", zones: []string{"single"}, defaultBrokers: []int{3}, defaultPartitions: 6, defaultRF: 1, brokerCap: 9, partitionCap: 6, impl: "automq"},
-	// ursa-3az (v2.3, release stage next): three brokers on StreamNative Ursa
+	// ursa-3az (v2.3): three brokers on StreamNative Ursa
 	// for Kafka cycling racks az-a/b/c (rack-aware), three KRaft controllers,
 	// and a per-topic choice (ursa.storage.enable). `orders` is diskless at RF 1
 	// (the size's primary diskless flag); the fixed `payments` is a disk topic
 	// (3 partitions, RF 3, min.insync.replicas 2). At most 6 brokers
 	// (MAX_URSA_FREE_PLAY_BROKERS), the shared 6-partition cap.
-	// warpstream-3az (v2.3, release stage next): three WarpStream Agents, one
+	// warpstream-3az (v2.3): three WarpStream Agents, one
 	// per zone az-a/b/c, the control plane hosted outside the account (actions
 	// CP:0/CP:1), no KRaft controllers. Every topic is in object storage at RF
 	// 1. One to two Agents per zone: 3 to 6 Agents
 	// (MAX_WARPSTREAM_FREE_PLAY_AGENTS), the shared 6-partition cap.
 	"warpstream-3az": {slug: "warpstream-3az", zones: []string{"single"}, defaultBrokers: []int{3}, defaultPartitions: 3, defaultRF: 1, brokerCap: 6, brokerMin: 3, partitionCap: 6, impl: "warpstream", agentZones: []string{"az-a", "az-b", "az-c"}},
-	// redpanda-3az (v2.3, release stage next): three Redpanda v26.2.2 brokers
+	// redpanda-3az (v2.3): three Redpanda v26.2.2 brokers
 	// cycling racks az-a/b/c (rack-aware), no KRaft (the controller Raft group
 	// is not drawn). Every topic is a cloud topic by the cluster, at its own
 	// replication factor: orders has 6 partitions at RF 3. The shared multi-DC
 	// caps (9 brokers, 6 partitions).
 	"redpanda-3az": {slug: "redpanda-3az", zones: []string{"single"}, defaultBrokers: []int{3}, defaultPartitions: 6, defaultRF: 3, brokerCap: 9, partitionCap: 6, impl: "redpanda"},
 	"ursa-3az":     {slug: "ursa-3az", zones: []string{"single"}, defaultBrokers: []int{3}, defaultPartitions: 3, defaultRF: 1, brokerCap: 6, partitionCap: 6, fixedTopics: []string{"payments"}, impl: "ursa", primaryDisklessDefault: true},
-	// nisshi-3b (v2.3, not released yet): three Nisshi brokers (formerly
+	// nisshi-3b (v2.3): three Nisshi brokers (formerly
 	// Tansu), no zones and no KRaft controllers: every broker answers as node
 	// 111, any broker serves any partition, and the storage engine holds every
 	// record, offset and group. PostgreSQL by default (actions DB:0/DB:1), S3

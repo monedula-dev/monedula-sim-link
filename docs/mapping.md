@@ -423,7 +423,7 @@ cluster:
 |---|---|---|
 | `stop_coordinator_db` / `start_coordinator_db` | `DB:0` / `DB:1` | the Inkless PostgreSQL batch coordinator (`inkless-3az`), and from v2.3 the PostgreSQL storage engine of `nisshi-3b` (see *Nisshi* below) |
 | `stop_etcd` / `start_etcd` | `ET:0` / `ET:1` | KafScale's etcd, which holds the metadata and partition leases (`kafscale-3b`) |
-| `stop_control_plane` / `start_control_plane` | `CP:0` / `CP:1` | v2.3, `next`: WarpStream's hosted control plane (`warpstream-3az`; see below) |
+| `stop_control_plane` / `start_control_plane` | `CP:0` / `CP:1` | v2.3: WarpStream's hosted control plane (`warpstream-3az`; see below) |
 
 Two more pause and resume one KafScale broker (and, from v2.3, an Ursa broker:
 see *Ursa for Kafka* below). They take `brokerId` (the `<broker>` in the code)
@@ -452,11 +452,11 @@ Any other `OS` payload is an error here; the playground drops it.
 A deployment of the playground older than v2.2 falls back to single-dc for
 these `cluster` values and drops the codes.
 
-## WarpStream and Redpanda Cloud Topics: `warpstream-3az`, `redpanda-3az` (v2.3, `next`)
+## WarpStream and Redpanda Cloud Topics: `warpstream-3az`, `redpanda-3az` (v2.3)
 
-The simulator's v2.3 adds WarpStream and Redpanda Cloud Topics, at release stage
-`next`: the public playground does not offer the `freeplay.warpstream` and
-`freeplay.redpanda` features yet and opens these `cluster` values as single-dc.
+The simulator's v2.3 adds WarpStream and Redpanda Cloud Topics. The public
+playground ships the `freeplay.warpstream` and `freeplay.redpanda` features from
+v2.3; a playground before v2.3 opens these `cluster` values as single-dc.
 `connect` never emits them. The MCP `build_playground_url` tool takes them:
 
 | `cluster` | Default `size` | What it opens |
@@ -529,7 +529,7 @@ Object storage outages are modelled on Redpanda: `stop_object_storage`,
 pinned by the `SIZE-IMPL warpstream-3az` and `SIZE-IMPL redpanda-3az` lines in
 `mapping/testdata/ts-fixtures.txt`, dumped from the simulator's codec.
 
-`open_scenario` takes both tracks, also at release stage `next`. WarpStream,
+`open_scenario` takes both tracks, also from v2.3. WarpStream,
 10.1.1-10.1.7: 10.1.1 the write path, 10.1.2 zones and a leader per client,
 10.1.3 an Agent dies, 10.1.4 the control plane is unreachable, 10.1.5 Ripcord,
 10.1.6 lightning topics, 10.1.7 transactions in the control plane. Redpanda
@@ -537,10 +537,10 @@ Cloud Topics, 11.1.1-11.1.5: 11.1.1 the write path, 11.1.2 the leader crashes,
 an election, nothing to replay, 11.1.3 object storage goes down, 11.1.4 from L0
 to L1 and who serves a read, 11.1.5 exactly-once on Cloud Topics.
 
-## Ursa for Kafka: `ursa-3az` (v2.3, `next`)
+## Ursa for Kafka: `ursa-3az` (v2.3)
 
-The simulator's v2.3 adds StreamNative Ursa for Kafka, at release stage `next`:
-the public playground does not offer the `freeplay.ursa` feature yet and opens
+The simulator's v2.3 adds StreamNative Ursa for Kafka. The public playground
+ships the `freeplay.ursa` feature from v2.3; a playground before v2.3 opens
 `cluster=ursa-3az` as single-dc. `connect` never emits it. The MCP
 `build_playground_url` tool takes `cluster: "ursa-3az"`:
 
@@ -587,15 +587,15 @@ The engine also refuses network partitions and an Oxia outage on Ursa; sim-link
 has no action kind for either. The slugs are pinned by the `SIZE-IMPL ursa-3az`
 lines in `mapping/testdata/ts-fixtures.txt`, dumped from the simulator's codec.
 
-`open_scenario` takes the Ursa for Kafka track, 13.1.1-13.1.5, also at release
-stage `next`: 13.1.1 the write path, 13.1.2 zones and the zonal owner, 13.1.3
+`open_scenario` takes the Ursa for Kafka track, 13.1.1-13.1.5, also from v2.3:
+13.1.1 the write path, 13.1.2 zones and the zonal owner, 13.1.3
 from WAL to Parquet, 13.1.4 a broker dies and a broker goes silent, 13.1.5
 diskless and disk topics side by side.
 
-## Nisshi: `nisshi-3b` (v2.3, not released yet)
+## Nisshi: `nisshi-3b` (v2.3)
 
-The simulator's v2.3 adds Nisshi (formerly Tansu), which is not released yet:
-the public playground does not offer the `freeplay.nisshi` feature and opens
+The simulator's v2.3 adds Nisshi (formerly Tansu). The public playground ships
+the `freeplay.nisshi` feature from v2.3; a playground before v2.3 opens
 `cluster=nisshi-3b` as single-dc. `connect` never emits it, and refuses a live
 Nisshi cluster (see *What is NOT represented*). The MCP `build_playground_url`
 tool takes `cluster: "nisshi-3b"`:
@@ -658,7 +658,7 @@ network partition and none that makes a producer transactional. The slugs are
 pinned by the `SIZE-IMPL nisshi-3b` lines in `mapping/testdata/ts-fixtures.txt`,
 dumped from the simulator's codec.
 
-`open_scenario` takes the Nisshi track, 12.1.1-12.1.7, also at v2.3: 12.1.1 the
+`open_scenario` takes the Nisshi track, 12.1.1-12.1.7, also from v2.3: 12.1.1 the
 write path, 12.1.2 on PostgreSQL: one transaction per write, 12.1.3 two
 brokers, one partition, 12.1.4 reading through another broker, 12.1.5 a broker
 dies, 12.1.6 PostgreSQL unavailable, 12.1.7 what it refuses.
