@@ -1,5 +1,8 @@
 # Keeps the Go modules and the SHA-pinned GitHub Actions current. One grouped
-# PR per ecosystem per month, so pins do not go stale silently.
+# PR per ecosystem per month, so pins do not go stale silently. The groups take
+# minor and patch updates only: those merge automatically once CI passes (see
+# .github/workflows/dependabot-automerge.yml), and a major update arrives as its
+# own PR for review instead of holding the whole group back.
 version: 2
 updates:
   - package-ecosystem: gomod
@@ -9,6 +12,7 @@ updates:
     groups:
       go-modules:
         patterns: ['*']
+        update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -16,3 +20,4 @@ updates:
     groups:
       actions:
         patterns: ['*']
+        update-types: [minor, patch]
