@@ -337,6 +337,9 @@ SIZE-IMPL nisshi-3b 4x2x1xxxxxxxxxxxxxxx1xxxm15000 => 4x2x1xxxxxxxxxxxxxxx1xxxm1
 #   lines (3x3x3, 4x3x3 and the playground-url-api.md §11.3 example) have no registry.
 #   mcpserver.TestShapeStreamhouseMatchesTypeScriptFixtures replays the right-hand slugs of
 #   the lines with a registry; the tool always keeps the preset's registry.
+#   "(default)" is the job-free preset the playground omitted then. Since website PR #1561
+#   (v3.1) an omitted streamhouse size runs the Flink job, so the tool writes that preset
+#   as 3x3x3xxxxxxxxxxxxxxx1, the slug the playground itself now writes for it (SIZE-FLINK).
 SIZE-SINK 3x3x3xxxxxxxxxxxxxxx1 => (default) :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"schemaRegistry":true,"streamhouse":{"workers":2,"tasksMax":2,"commitIntervalMs":2000,"commitTimeoutMs":6000,"evolveSchema":true}}
 SIZE-SINK 3x3x3xxxxxxxxxxxxxxx1xxxx3.3.5000.10000.0 => 3x3x3xxxxxxxxxxxxxxx1xxxx3.3.5000.10000.0 :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"schemaRegistry":true,"streamhouse":{"workers":3,"tasksMax":3,"commitIntervalMs":5000,"commitTimeoutMs":10000,"evolveSchema":false}}
 SIZE-SINK 3x3x3xxxxxxxxxxxxxxx1xxxx9.9.100.99999.1 => 3x3x3xxxxxxxxxxxxxxx1xxxx4.3.1000.60000.1 :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"schemaRegistry":true,"streamhouse":{"workers":4,"tasksMax":3,"commitIntervalMs":1000,"commitTimeoutMs":60000,"evolveSchema":true}}
@@ -359,3 +362,22 @@ SIZE-SINK 3x3x3xxxxxxxxxxxxxxx1xxx250.900 => (default) :: {"brokersPerZone":[3],
 SIZE-SINK 3x3x3 => 3x3x3 :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"streamhouse":{"workers":2,"tasksMax":2,"commitIntervalMs":2000,"commitTimeoutMs":6000,"evolveSchema":true}}
 SIZE-SINK 4x3x3 => 4x3x3 :: {"brokersPerZone":[4],"partitions":3,"replicationFactor":3,"streamhouse":{"workers":2,"tasksMax":2,"commitIntervalMs":2000,"commitTimeoutMs":6000,"evolveSchema":true}}
 SIZE-SINK 3x3x3xxxxxxxxxxxxxxxxxxx3.3.5000.10000.0 => 3x3x3xxxxxxxxxxxxxxxxxxx3.3.5000.10000.0 :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"streamhouse":{"workers":3,"tasksMax":3,"commitIntervalMs":5000,"commitTimeoutMs":10000,"evolveSchema":false}}
+# 2026-12-21 (v3.1 Flink job on by default in the streamhouse free play, website PR #1561):
+#   SIZE-FLINK <raw> => <slug> [(omitted)] :: <json size>
+#   = decodeFreePlaySize('streamhouse', <raw>) on a build with freeplay.flink ("(none)" = no
+#   size in the URL), then encodeFreePlaySize; "(omitted)" marks the slug isDefaultFreePlaySize
+#   accepts, which the playground leaves out of the URL. The json's "flink" is
+#   encodeFlinkBlock(size.flink), tail index 19, instead of the whole block. Dumped by a
+#   throwaway tsx script (not checked in) on website main at 68b02539. A slug without tail
+#   index 19 is a cluster without the job; no size at all is the job at its defaults.
+#   mcpserver.TestShapeStreamhouseFlinkMatchesTypeScriptFixtures replays every right-hand
+#   slug, "(omitted)" ones included: the tool always writes the streamhouse size.
+SIZE-FLINK (none) => 3x3x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1 (omitted) :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"schemaRegistry":true,"streamhouse":{"workers":2,"tasksMax":2,"commitIntervalMs":2000,"commitTimeoutMs":6000,"evolveSchema":true},"flink":"ke.2.2.1"}
+SIZE-FLINK 3x3x3xxxxxxxxxxxxxxx1 => 3x3x3xxxxxxxxxxxxxxx1 :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"schemaRegistry":true,"streamhouse":{"workers":2,"tasksMax":2,"commitIntervalMs":2000,"commitTimeoutMs":6000,"evolveSchema":true}}
+SIZE-FLINK 3x3x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1 => 3x3x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1 (omitted) :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"schemaRegistry":true,"streamhouse":{"workers":2,"tasksMax":2,"commitIntervalMs":2000,"commitTimeoutMs":6000,"evolveSchema":true},"flink":"ke.2.2.1"}
+SIZE-FLINK 3x3x3xxxxxxxxxxxxxxx1xxxx2.2.2000.6000.1 => 3x3x3xxxxxxxxxxxxxxx1 :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"schemaRegistry":true,"streamhouse":{"workers":2,"tasksMax":2,"commitIntervalMs":2000,"commitTimeoutMs":6000,"evolveSchema":true}}
+SIZE-FLINK 4x3x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1 => 4x3x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1 :: {"brokersPerZone":[4],"partitions":3,"replicationFactor":3,"schemaRegistry":true,"streamhouse":{"workers":2,"tasksMax":2,"commitIntervalMs":2000,"commitTimeoutMs":6000,"evolveSchema":true},"flink":"ke.2.2.1"}
+SIZE-FLINK 3x3x3xxxxxxxxxxxxxxx1xxxx3.3.5000.10000.0xke.2.2.1 => 3x3x3xxxxxxxxxxxxxxx1xxxx3.3.5000.10000.0xke.2.2.1 :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"schemaRegistry":true,"streamhouse":{"workers":3,"tasksMax":3,"commitIntervalMs":5000,"commitTimeoutMs":10000,"evolveSchema":false},"flink":"ke.2.2.1"}
+SIZE-FLINK 3x1x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1 => 3x1x3xxxxxxxxxxxxxxx1xxxx2.1.2000.6000.1xke.2.2.1 :: {"brokersPerZone":[3],"partitions":1,"replicationFactor":3,"schemaRegistry":true,"streamhouse":{"workers":2,"tasksMax":1,"commitIntervalMs":2000,"commitTimeoutMs":6000,"evolveSchema":true},"flink":"ke.2.2.1"}
+SIZE-FLINK 3x3x3xxxxxxxxxxxxxxx3xxxxxke.2.2.1 => 3x3x3xxxxxxxxxxxxxxx3xxxxxke.2.2.1 :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"schemaRegistry":true,"srInstancesPerDc":2,"streamhouse":{"workers":2,"tasksMax":2,"commitIntervalMs":2000,"commitTimeoutMs":6000,"evolveSchema":true},"flink":"ke.2.2.1"}
+SIZE-FLINK 3x3x3xaudit~2~3~1~c~~~~xxxxxxxxxxxxxx1xxxxxke.2.2.1 => 3x3x3xaudit~2~3~1~c~~~~xxxxxxxxxxxxxx1xxxxxke.2.2.1 :: {"brokersPerZone":[3],"partitions":3,"replicationFactor":3,"extraTopics":[{"name":"audit","partitions":2,"replicationFactor":3,"minInSyncReplicas":1,"cleanupPolicy":"compact"}],"schemaRegistry":true,"streamhouse":{"workers":2,"tasksMax":2,"commitIntervalMs":2000,"commitTimeoutMs":6000,"evolveSchema":true},"flink":"ke.2.2.1"}

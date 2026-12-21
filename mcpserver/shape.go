@@ -39,6 +39,14 @@ type ClusterShape struct {
 	// 18; v3.0). Mirrors FreePlaySize.streamhouse /
 	// StreamhouseSinkSize in freePlayTopologies.ts.
 	ConnectSink *ConnectSinkShape `json:"connectSink,omitempty" jsonschema:"streamhouse only (v3.0): the Kafka Connect Iceberg sink orders-sink. Omitted fields keep the preset's value: 2 workers, tasksMax 2, commit interval 2000 ms, commit timeout 6000 ms, schema evolution on"`
+	// FlinkJob runs the playground's Apache Flink job on the Streamhouse
+	// preset (size tail index 19; v3.1), at its defaults: the block
+	// DEFAULT_FLINK_FREE_PLAY encodes to, `ke.2.2.1` (encodeFlinkBlock in
+	// src/sim/flink/freePlay.ts). Off by default here, although a fresh
+	// streamhouse free play in the playground (no `size`) runs the job from
+	// v3.1: the tool always writes the streamhouse size, so its links keep the
+	// cluster the shape describes (see shapeToParams).
+	FlinkJob bool `json:"flinkJob,omitempty" jsonschema:"streamhouse only (v3.1): true adds the Apache Flink job orders-totals at the playground's defaults (exactly-once, parallelism 2, 2 TaskManagers with 1 slot, checkpoints every 3 s): it reads orders and writes the topic orders-totals, read by the groups totals-reader (read_committed) and totals-raw (read_uncommitted). Omitted or false = no job, the v3.0 Streamhouse cluster. The playground's own fresh streamhouse (no size in the URL) runs the job from v3.1, so the tool always writes the size on streamhouse"`
 	// Nisshi is the Nisshi preset's storage engine and maintenance interval
 	// (size tail index 17: `s` and `m<ms>`; v2.3). Mirrors
 	// FreePlaySize.nisshiEngine / nisshiMaintenanceMs in freePlayTopologies.ts.
@@ -166,6 +174,15 @@ type topology struct {
 	// such a topic, so the shape refuses it.
 	reservedTopics []string
 }
+
+// flinkSinkTopic is the Flink job's output topic (FLINK_SINK_TOPIC). With the
+// job on, the playground replaces an extra topic of that name with the job's
+// own (addFlinkJob), so the shape refuses one.
+const flinkSinkTopic = "orders-totals"
+
+// flinkDefaultBlock is size tail index 19 (v3.1) for the Flink job at its
+// defaults: encodeFlinkBlock(DEFAULT_FLINK_FREE_PLAY).
+const flinkDefaultBlock = "ke.2.2.1"
 
 // topologyOrder lists the topologies in the playground's own order, for errors.
 var topologyOrder = []string{"single-dc", "active-passive", "active-active", "stretched-2-5", "stretched-3", "diskless-3az", "inkless-3az", "kafscale-3b", "automq-3az", "warpstream-3az", "redpanda-3az", "ursa-3az", "nisshi-3b", "streamhouse"}
@@ -372,6 +389,13 @@ var clusterAliases = map[string]string{"kafscale-2-3b": "kafscale-3b"}
 // shapeToParams turns (cluster, shape) into the cluster/size query params.
 // Both returns are "" when the shape equals the topology default (the store
 // omits default params, §10/§14.1). notes carry non-fatal explanations.
+//
+// Streamhouse is the exception: its size is always written, also for an
+// omitted shape. From v3.1 the playground's omitted streamhouse size is the
+// fresh free play with the Flink job (freshFreePlaySize, website PR #1561), so
+// the tool writes the job-free default 3x3x3xxxxxxxxxxxxxxx1 explicitly and the
+// job only when shape.flinkJob asks for it, as 3x3x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1.
+// A link then means the same cluster whatever the playground's default is.
 func shapeToParams(cluster string, shape *ClusterShape) (clusterParam, sizeParam string, notes []string, err error) {
 	if cluster == "" {
 		cluster = "single-dc"
@@ -388,7 +412,13 @@ func shapeToParams(cluster string, shape *ClusterShape) (clusterParam, sizeParam
 		clusterParam = cluster
 	}
 	if shape == nil {
-		return clusterParam, "", notes, nil
+		if !topo.sink {
+			return clusterParam, "", notes, nil
+		}
+		shape = &ClusterShape{}
+	}
+	if shape.FlinkJob && !topo.sink {
+		return "", "", nil, fmt.Errorf("shape.flinkJob: cluster %q has no Flink job here; flinkJob applies to streamhouse only (v3.1)", cluster)
 	}
 	if topo.mrc {
 		return "", "", nil, fmt.Errorf("shape: cluster %q uses the MRC sync/observer size form, which this tool does not generate yet; omit shape to open its default (2 sync + 1 observer per DC), or use stretched-3 for a shaped multi-DC cluster", cluster)
@@ -429,6 +459,9 @@ func shapeToParams(cluster string, shape *ClusterShape) (clusterParam, sizeParam
 		}
 		if reserved[t.Name] {
 			return "", "", nil, fmt.Errorf("shape.topics[%d].name %q: an internal topic on cluster %q (the Iceberg sink's control topic; the playground would rename yours)", i, t.Name, cluster)
+		}
+		if shape.FlinkJob && t.Name == flinkSinkTopic {
+			return "", "", nil, fmt.Errorf("shape.topics[%d].name %q: the Flink job's output topic (shape.flinkJob; the playground would replace yours with the job's)", i, t.Name)
 		}
 		if seen[t.Name] {
 			return "", "", nil, fmt.Errorf("shape.topics[%d].name %q: duplicate topic name (the playground would rename it)", i, t.Name)
@@ -577,6 +610,9 @@ func shapeToParams(cluster string, shape *ClusterShape) (clusterParam, sizeParam
 	if sinkEnc != "" {
 		tail[18] = sinkEnc
 	}
+	if shape.FlinkJob {
+		tail[19] = flinkDefaultBlock
+	}
 
 	slug := base
 	if len(tail) > 0 {
@@ -589,9 +625,10 @@ func shapeToParams(cluster string, shape *ClusterShape) (clusterParam, sizeParam
 		// Accepted tail lengths (§11.3): 1, 3, 5, 7, 8, 10, 11, …, 17, 18, 19 -
 		// the index-17 diskless field needs the full 18-segment tail (index 17
 		// is the slug's 18th element), which "17" alone cannot hold. 19 (the
-		// Streamhouse sink, index 18) is accepted on cluster streamhouse only,
-		// the one topology that writes index 18.
-		accepted := []int{1, 3, 5, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19}
+		// Streamhouse sink, index 18) and 20 (the Flink job, index 19, v3.1)
+		// are accepted on cluster streamhouse only, the one topology that
+		// writes index 18 or 19 here.
+		accepted := []int{1, 3, 5, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}
 		length := 0
 		for _, l := range accepted {
 			if l >= maxIdx+1 {
@@ -606,16 +643,18 @@ func shapeToParams(cluster string, shape *ClusterShape) (clusterParam, sizeParam
 		slug += "x" + strings.Join(segs, "x")
 	}
 
+	// Streamhouse always carries its size (see the function comment): the
+	// playground's omitted size runs the Flink job from v3.1.
+	if topo.sink {
+		return clusterParam, slug, notes, nil
+	}
+
 	// A default-equal slug is omitted from the URL (§14.1).
 	defParts := make([]string, len(topo.defaultBrokers))
 	for i, b := range topo.defaultBrokers {
 		defParts[i] = strconv.Itoa(b)
 	}
 	defaultBase := strings.Join(defParts, "-") + "x" + strconv.Itoa(topo.defaultPartitions) + "x" + strconv.Itoa(topo.defaultRF)
-	if topo.sink {
-		// The Streamhouse default includes the preset's registry (index 14).
-		defaultBase += strings.Repeat("x", 15) + "1"
-	}
 	if topo.primaryDisklessDefault {
 		// The Ursa default carries the primary diskless flag (index 17).
 		defaultBase += strings.Repeat("x", 18) + "d"
