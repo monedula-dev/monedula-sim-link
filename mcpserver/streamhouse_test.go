@@ -10,88 +10,153 @@ import (
 
 func boolp(b bool) *bool { return &b }
 
-// TestShapeStreamhouseMatchesTypeScriptFixtures replays the SIZE-SINK lines of
-// mapping/testdata/ts-fixtures.txt (v3.0 Streamhouse), dumped from the
-// real TypeScript codec: the shape the playground decodes from a slug must
-// come back out of shapeToParams as the slug the playground itself writes, or
-// no size at all where it omits one. Lines without a Schema Registry are not
-// replayed: the tool always keeps the preset's registry.
-func TestShapeStreamhouseMatchesTypeScriptFixtures(t *testing.T) {
+// streamhouseFixtureSize is the json size of a SIZE-SINK or SIZE-FLINK line
+// in mapping/testdata/ts-fixtures.txt. Flink is encodeFlinkBlock's output
+// (SIZE-FLINK only), "" without the job.
+type streamhouseFixtureSize struct {
+	BrokersPerZone    []int `json:"brokersPerZone"`
+	Partitions        int   `json:"partitions"`
+	ReplicationFactor int   `json:"replicationFactor"`
+	ExtraTopics       []struct {
+		Name              string `json:"name"`
+		Partitions        int    `json:"partitions"`
+		ReplicationFactor int    `json:"replicationFactor"`
+		MinInSyncReplicas int    `json:"minInSyncReplicas"`
+		CleanupPolicy     string `json:"cleanupPolicy"`
+	} `json:"extraTopics"`
+	SchemaRegistry   bool `json:"schemaRegistry"`
+	SrInstancesPerDc int  `json:"srInstancesPerDc"`
+	Streamhouse      struct {
+		Workers          int  `json:"workers"`
+		TasksMax         int  `json:"tasksMax"`
+		CommitIntervalMs int  `json:"commitIntervalMs"`
+		CommitTimeoutMs  int  `json:"commitTimeoutMs"`
+		EvolveSchema     bool `json:"evolveSchema"`
+	} `json:"streamhouse"`
+	Flink string `json:"flink"`
+}
+
+// shape is the ClusterShape that names every field of the fixture size.
+func (sz streamhouseFixtureSize) shape() *ClusterShape {
+	k := sz.Streamhouse
+	shape := &ClusterShape{
+		BrokersPerZone: sz.BrokersPerZone,
+		Topics:         []TopicShape{{Name: "orders", Partitions: sz.Partitions, ReplicationFactor: sz.ReplicationFactor}},
+		SchemaRegistry: &SchemaRegistryShape{InstancesPerDc: sz.SrInstancesPerDc},
+		ConnectSink: &ConnectSinkShape{
+			Workers: intp(k.Workers), TasksMax: intp(k.TasksMax),
+			CommitIntervalMs: intp(k.CommitIntervalMs), CommitTimeoutMs: intp(k.CommitTimeoutMs),
+			EvolveSchema: boolp(k.EvolveSchema),
+		},
+		FlinkJob: sz.Flink != "",
+	}
+	for _, e := range sz.ExtraTopics {
+		shape.Topics = append(shape.Topics, TopicShape{
+			Name: e.Name, Partitions: e.Partitions, ReplicationFactor: e.ReplicationFactor,
+			MinInSyncReplicas: intp(e.MinInSyncReplicas), CleanupPolicy: e.CleanupPolicy,
+		})
+	}
+	return shape
+}
+
+// streamhouseFixtures returns the lines of ts-fixtures.txt with the prefix,
+// split into the head fields before " :: " and the decoded json size.
+func streamhouseFixtures(t *testing.T, prefix string) (heads [][]string, sizes []streamhouseFixtureSize) {
+	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("..", "mapping", "testdata", "ts-fixtures.txt"))
 	if err != nil {
 		t.Fatalf("read fixtures: %v", err)
 	}
-	checked, noRegistry := 0, 0
 	for _, line := range strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n") {
-		if !strings.HasPrefix(line, "SIZE-SINK ") {
+		if !strings.HasPrefix(line, prefix+" ") {
 			continue
 		}
-		head, js, ok := strings.Cut(strings.TrimPrefix(line, "SIZE-SINK "), " :: ")
+		head, js, ok := strings.Cut(strings.TrimPrefix(line, prefix+" "), " :: ")
 		fields := strings.Split(head, " ")
-		if !ok || len(fields) != 3 || fields[1] != "=>" {
-			t.Fatalf("malformed SIZE-SINK fixture: %q", line)
+		if !ok || len(fields) < 3 || fields[1] != "=>" {
+			t.Fatalf("malformed %s fixture: %q", prefix, line)
 		}
-		want := fields[2]
-		var sz struct {
-			BrokersPerZone    []int `json:"brokersPerZone"`
-			Partitions        int   `json:"partitions"`
-			ReplicationFactor int   `json:"replicationFactor"`
-			ExtraTopics       []struct {
-				Name              string `json:"name"`
-				Partitions        int    `json:"partitions"`
-				ReplicationFactor int    `json:"replicationFactor"`
-				MinInSyncReplicas int    `json:"minInSyncReplicas"`
-				CleanupPolicy     string `json:"cleanupPolicy"`
-			} `json:"extraTopics"`
-			SchemaRegistry   bool `json:"schemaRegistry"`
-			SrInstancesPerDc int  `json:"srInstancesPerDc"`
-			Streamhouse      struct {
-				Workers          int  `json:"workers"`
-				TasksMax         int  `json:"tasksMax"`
-				CommitIntervalMs int  `json:"commitIntervalMs"`
-				CommitTimeoutMs  int  `json:"commitTimeoutMs"`
-				EvolveSchema     bool `json:"evolveSchema"`
-			} `json:"streamhouse"`
-		}
+		var sz streamhouseFixtureSize
 		if err := json.Unmarshal([]byte(js), &sz); err != nil {
 			t.Fatalf("%s: size json: %v", head, err)
 		}
-		if !sz.SchemaRegistry {
+		heads = append(heads, fields)
+		sizes = append(sizes, sz)
+	}
+	return heads, sizes
+}
+
+// TestShapeStreamhouseMatchesTypeScriptFixtures replays the SIZE-SINK lines of
+// mapping/testdata/ts-fixtures.txt (v3.0 Streamhouse), dumped from the
+// real TypeScript codec: the shape the playground decodes from a slug must
+// come back out of shapeToParams as the slug the playground itself writes.
+// "(default)" is the job-free preset, which the playground omitted before
+// v3.1; the tool now writes it as 3x3x3xxxxxxxxxxxxxxx1 (website PR #1561).
+// Lines without a Schema Registry are not replayed: the tool always keeps the
+// preset's registry.
+func TestShapeStreamhouseMatchesTypeScriptFixtures(t *testing.T) {
+	heads, sizes := streamhouseFixtures(t, "SIZE-SINK")
+	checked, noRegistry := 0, 0
+	for i, fields := range heads {
+		if len(fields) != 3 {
+			t.Fatalf("malformed SIZE-SINK fixture head: %q", fields)
+		}
+		if !sizes[i].SchemaRegistry {
 			noRegistry++
 			continue
 		}
-		k := sz.Streamhouse
-		shape := &ClusterShape{
-			BrokersPerZone: sz.BrokersPerZone,
-			Topics:         []TopicShape{{Name: "orders", Partitions: sz.Partitions, ReplicationFactor: sz.ReplicationFactor}},
-			SchemaRegistry: &SchemaRegistryShape{InstancesPerDc: sz.SrInstancesPerDc},
-			ConnectSink: &ConnectSinkShape{
-				Workers: intp(k.Workers), TasksMax: intp(k.TasksMax),
-				CommitIntervalMs: intp(k.CommitIntervalMs), CommitTimeoutMs: intp(k.CommitTimeoutMs),
-				EvolveSchema: boolp(k.EvolveSchema),
-			},
-		}
-		for _, e := range sz.ExtraTopics {
-			shape.Topics = append(shape.Topics, TopicShape{
-				Name: e.Name, Partitions: e.Partitions, ReplicationFactor: e.ReplicationFactor,
-				MinInSyncReplicas: intp(e.MinInSyncReplicas), CleanupPolicy: e.CleanupPolicy,
-			})
-		}
+		want := fields[2]
 		if want == "(default)" {
-			want = ""
+			want = "3x3x3xxxxxxxxxxxxxxx1"
 		}
-		cluster, size, _, err := shapeToParams("streamhouse", shape)
+		cluster, size, _, err := shapeToParams("streamhouse", sizes[i].shape())
 		if err != nil {
-			t.Errorf("%s: shapeToParams: %v", head, err)
+			t.Errorf("%s: shapeToParams: %v", fields[0], err)
 			continue
 		}
 		if cluster != "streamhouse" || size != want {
-			t.Errorf("%s: cluster %q size %q, want %q", head, cluster, size, want)
+			t.Errorf("%s: cluster %q size %q, want %q", fields[0], cluster, size, want)
 		}
 		checked++
 	}
 	if checked != 19 || noRegistry != 3 {
 		t.Fatalf("replayed %d SIZE-SINK fixtures and skipped %d without a registry, want 19 and 3", checked, noRegistry)
+	}
+}
+
+// TestShapeStreamhouseFlinkMatchesTypeScriptFixtures replays the SIZE-FLINK
+// lines (v3.1, website PR #1561): each size, with or without the Flink job,
+// comes back out of shapeToParams as the slug encodeFreePlaySize writes,
+// also where the playground would omit it ("(omitted)"), since the
+// playground's omitted size is the job and the tool never relies on it.
+func TestShapeStreamhouseFlinkMatchesTypeScriptFixtures(t *testing.T) {
+	heads, sizes := streamhouseFixtures(t, "SIZE-FLINK")
+	withJob, omitted := 0, 0
+	for i, fields := range heads {
+		if len(fields) == 4 && fields[3] == "(omitted)" {
+			omitted++
+		} else if len(fields) != 3 {
+			t.Fatalf("malformed SIZE-FLINK fixture head: %q", fields)
+		}
+		sz := sizes[i]
+		switch sz.Flink {
+		case "":
+		case flinkDefaultBlock:
+			withJob++
+		default:
+			t.Fatalf("%s: Flink block %q, the tool writes only the default %q", fields[0], sz.Flink, flinkDefaultBlock)
+		}
+		cluster, size, _, err := shapeToParams("streamhouse", sz.shape())
+		if err != nil {
+			t.Errorf("%s: shapeToParams: %v", fields[0], err)
+			continue
+		}
+		if cluster != "streamhouse" || size != fields[2] {
+			t.Errorf("%s: cluster %q size %q, want %q", fields[0], cluster, size, fields[2])
+		}
+	}
+	if len(heads) != 9 || withJob != 7 || omitted != 2 {
+		t.Fatalf("replayed %d SIZE-FLINK fixtures, %d with the job and %d omitted, want 9, 7 and 2", len(heads), withJob, omitted)
 	}
 }
 
@@ -105,9 +170,19 @@ func TestShapeStreamhouse(t *testing.T) {
 		want  string
 		note  string
 	}{
-		{"no shape", nil, "", ""},
-		{"empty shape", &ClusterShape{}, "", ""},
-		{"explicit preset", &ClusterShape{Brokers: 3, SchemaRegistry: &SchemaRegistryShape{}, ConnectSink: &ConnectSinkShape{Workers: intp(2), TasksMax: intp(2), CommitIntervalMs: intp(2000), CommitTimeoutMs: intp(6000), EvolveSchema: boolp(true)}}, "", ""},
+		// The playground's omitted size runs the Flink job from v3.1 (website
+		// PR #1561), so the job-free preset is always written.
+		{"no shape", nil, "3x3x3xxxxxxxxxxxxxxx1", ""},
+		{"empty shape", &ClusterShape{}, "3x3x3xxxxxxxxxxxxxxx1", ""},
+		{"explicit preset", &ClusterShape{Brokers: 3, SchemaRegistry: &SchemaRegistryShape{}, ConnectSink: &ConnectSinkShape{Workers: intp(2), TasksMax: intp(2), CommitIntervalMs: intp(2000), CommitTimeoutMs: intp(6000), EvolveSchema: boolp(true)}}, "3x3x3xxxxxxxxxxxxxxx1", ""},
+		{"flink job off", &ClusterShape{FlinkJob: false}, "3x3x3xxxxxxxxxxxxxxx1", ""},
+		// The Flink job at its defaults: tail index 19, after an empty sink
+		// segment. It equals the playground's fresh streamhouse, written anyway.
+		{"flink job", &ClusterShape{FlinkJob: true}, "3x3x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1", ""},
+		{"flink job, four brokers", &ClusterShape{Brokers: 4, FlinkJob: true}, "4x3x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1", ""},
+		{"flink job and sink", &ClusterShape{FlinkJob: true, ConnectSink: &ConnectSinkShape{Workers: intp(3), TasksMax: intp(3), CommitIntervalMs: intp(5000), CommitTimeoutMs: intp(10000), EvolveSchema: boolp(false)}}, "3x3x3xxxxxxxxxxxxxxx1xxxx3.3.5000.10000.0xke.2.2.1", ""},
+		{"flink job, one partition", &ClusterShape{FlinkJob: true, Topics: []TopicShape{{Name: "orders", Partitions: 1, ReplicationFactor: 3}}}, "3x1x3xxxxxxxxxxxxxxx1xxxx2.1.2000.6000.1xke.2.2.1", "tasksMax lowered to 1"},
+		{"flink job, sr instances", &ClusterShape{FlinkJob: true, SchemaRegistry: &SchemaRegistryShape{InstancesPerDc: 2}}, "3x3x3xxxxxxxxxxxxxxx3xxxxxke.2.2.1", ""},
 		// A bare "4x3x3" would drop the preset's registry, so the "1" stays.
 		{"four brokers", &ClusterShape{Brokers: 4}, "4x3x3xxxxxxxxxxxxxxx1", ""},
 		// The sink example of playground-url-api.md §11.3, with the preset's
@@ -149,6 +224,9 @@ func TestShapeStreamhouseValidation(t *testing.T) {
 		{"interval low", "streamhouse", &ClusterShape{ConnectSink: &ConnectSinkShape{CommitIntervalMs: intp(500)}}, []string{"commitIntervalMs 500"}},
 		{"timeout high", "streamhouse", &ClusterShape{ConnectSink: &ConnectSinkShape{CommitTimeoutMs: intp(60500)}}, []string{"commitTimeoutMs 60500"}},
 		{"sink elsewhere", "single-dc", &ClusterShape{ConnectSink: &ConnectSinkShape{Workers: intp(3)}}, []string{"single-dc", "streamhouse only"}},
+		{"flink elsewhere", "single-dc", &ClusterShape{FlinkJob: true}, []string{"shape.flinkJob", "single-dc", "streamhouse only"}},
+		{"flink on ursa", "ursa-3az", &ClusterShape{FlinkJob: true}, []string{"shape.flinkJob", "ursa-3az"}},
+		{"flink output topic", "streamhouse", &ClusterShape{FlinkJob: true, Topics: []TopicShape{{Name: "orders-totals", Partitions: 2, ReplicationFactor: 3}}}, []string{"\"orders-totals\"", "Flink job's output topic"}},
 		{"control topic", "streamhouse", &ClusterShape{Topics: []TopicShape{{Name: "control-iceberg", Partitions: 1, ReplicationFactor: 1}}}, []string{"\"control-iceberg\"", "internal topic"}},
 		{"diskless extra", "streamhouse", &ClusterShape{Topics: []TopicShape{{Name: "ev", Partitions: 1, ReplicationFactor: 1, DisklessEnable: boolp(true)}}}, []string{"disklessEnable", "classic topics only"}},
 		{"diskless primary", "streamhouse", &ClusterShape{Topics: []TopicShape{{Name: "orders", Partitions: 3, ReplicationFactor: 3, DisklessEnable: boolp(true)}}}, []string{"primary 'orders'", "classic topics only"}},
@@ -202,6 +280,22 @@ func TestBuildURLStreamhouse(t *testing.T) {
 		out.DecodedActions[2].Kind != "restart_connect_worker" || out.DecodedActions[2].WorkerID != "connect-1" ||
 		out.DecodedActions[3].Kind != "restart_connector" || out.DecodedActions[3].ConnectorName != "orders-sink" {
 		t.Errorf("echoed %+v", out.DecodedActions)
+	}
+
+	// Without a shape the link still carries the job-free preset, and
+	// shape.flinkJob adds the Flink job (v3.1).
+	for _, c := range []struct {
+		args map[string]any
+		size string
+	}{
+		{map[string]any{"cluster": "streamhouse"}, "3x3x3xxxxxxxxxxxxxxx1"},
+		{map[string]any{"cluster": "streamhouse", "shape": map[string]any{"flinkJob": true}}, "3x3x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1"},
+	} {
+		var o BuildPlaygroundURLOutput
+		structured(t, callTool(t, s, "build_playground_url", c.args), &o)
+		if o.Cluster != "streamhouse" || o.Size != c.size || !strings.Contains(o.URL, "size="+c.size) {
+			t.Errorf("%v: cluster %q size %q url %q, want size %q", c.args, o.Cluster, o.Size, o.URL, c.size)
+		}
 	}
 
 	// Required fields, and an op request the playground would skip.

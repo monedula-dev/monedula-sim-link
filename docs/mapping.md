@@ -99,6 +99,9 @@ in `mapping/size_test.go` replays every one of them against `buildSize`.
 - **Streamhouse sink (tail index 18; v3.0)**: written only by the MCP
   declarative shape on `cluster: "streamhouse"` (`ClusterShape.ConnectSink`),
   the 19-segment tail. See *Streamhouse* below.
+- **Flink job (tail index 19; v3.1)**: written only by the MCP declarative
+  shape on `cluster: "streamhouse"` (`ClusterShape.FlinkJob`), the 20-segment
+  tail, always the default block `ke.2.2.1`. See *Streamhouse* below.
 - **RF** per topic is the widest replica list observed across its partitions,
   clamped to the rendered broker count.
 - A literal `x` in a topic name is slug-escaped to `*` (the simulator's
@@ -663,7 +666,7 @@ write path, 12.1.2 on PostgreSQL: one transaction per write, 12.1.3 two
 brokers, one partition, 12.1.4 reading through another broker, 12.1.5 a broker
 dies, 12.1.6 PostgreSQL unavailable, 12.1.7 what it refuses.
 
-## Streamhouse: `IO`/`KCW`/`RCW`/`RCN` and the Connect sink (v3.0)
+## Streamhouse: `IO`/`KCW`/`RCW`/`RCN`, the Connect sink (v3.0) and the Flink job (v3.1)
 
 Simulator v3.0 adds the Streamhouse free-play cluster: a classic Kafka cluster
 with Kafka Connect and Apache Iceberg's sink connector beside it. The public
@@ -677,7 +680,17 @@ grammar in playground-url-api.md (§2, §10, §11.3; website PR #977).
 
 | `cluster` | Default `size` | What it opens |
 |---|---|---|
-| `streamhouse` | `3x3x3` | 3 brokers, `orders` 3 partitions RF 3, a Schema Registry, and 2 Connect workers (`connect-1`, `connect-2`) running the Iceberg sink connector `orders-sink` (`tasks.max` 2, commit interval 2 s, timeout 6 s, schema evolution on) into the Iceberg table `orders` |
+| `streamhouse` | `3x3x3xxxxxxxxxxxxxxx1`, always written | 3 brokers, `orders` 3 partitions RF 3, a Schema Registry, and 2 Connect workers (`connect-1`, `connect-2`) running the Iceberg sink connector `orders-sink` (`tasks.max` 2, commit interval 2 s, timeout 6 s, schema evolution on) into the Iceberg table `orders`; no Flink job |
+
+**The size is always written.** Website PR #1561 (v3.1) made the playground
+open a `streamhouse` link without `size` with its Flink job running
+(`freshFreePlaySize`, `freeplay.flink`). Before, no `size` meant the v3.0
+cluster above. The tool does not rely on the playground's default: for an
+omitted or default shape it writes the job-free preset explicitly,
+`3x3x3xxxxxxxxxxxxxxx1`, the slug the playground itself writes when the job is
+switched off (`decodeFreePlaySize` reads a slug without tail index 19 as a
+cluster without the job). Links the tool built before this change have no
+`size` and open with the job on a v3.1 playground.
 
 The shape takes the shared multi-DC caps (9 brokers, 6 partitions per topic)
 and refuses a diskless topic or timing (the sink runs on classic topics only)
@@ -708,6 +721,31 @@ cannot turn the registry off. The §11.3 example
 tool writes that sink as `3x3x3xxxxxxxxxxxxxxx1xxxx3.3.5000.10000.0`. The slugs
 are pinned by the `SIZE-SINK` lines in `mapping/testdata/ts-fixtures.txt`,
 dumped from the simulator's own codec.
+
+**The Flink job (v3.1).** `shape.flinkJob: true` adds the playground's Apache
+Flink job `orders-totals` at its defaults (`DEFAULT_FLINK_FREE_PLAY`:
+exactly-once, parallelism 2, 2 TaskManagers with 1 slot each, checkpoints every
+3 s, JobManager HA): it reads `orders` and writes the topic `orders-totals`,
+read by the groups `totals-reader` (read_committed) and `totals-raw`
+(read_uncommitted). It is off unless set, unlike the playground's own fresh
+streamhouse. The job is size tail index 19, `ke.2.2.1`, after the sink's
+segment, so the slug has the 20-segment tail:
+
+| Shape | `size` |
+|---|---|
+| omitted, `{}` or `flinkJob: false` | `3x3x3xxxxxxxxxxxxxxx1` |
+| `{"flinkJob": true}` | `3x3x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1` |
+| `{"flinkJob": true, "connectSink": {"workers": 3, "tasksMax": 3, "commitIntervalMs": 5000, "commitTimeoutMs": 10000, "evolveSchema": false}}` | `3x3x3xxxxxxxxxxxxxxx1xxxx3.3.5000.10000.0xke.2.2.1` |
+
+`3x3x3xxxxxxxxxxxxxxx1xxxxxke.2.2.1` equals the playground's fresh streamhouse,
+which the playground itself leaves out of the URL; the tool writes it anyway.
+The job's knobs (guarantee, parallelism, checkpoints and the rest of the
+block's tagged fields) and the Flink actions are not offered. An extra topic
+named `orders-totals` is refused with the job on, since the playground would
+replace it with the job's output topic. A playground before v3.1 still builds
+the job from the block but shows neither its editor nor its canvas lane. The slugs are pinned by the `SIZE-FLINK`
+lines in `mapping/testdata/ts-fixtures.txt`, dumped from the simulator's codec
+on website main after PR #1561.
 
 Four action kinds act on the cluster's Iceberg table and Connect sink. Each
 payload is escaped like a produce value (`~` becomes `~t`, `,` becomes `~c`):
